@@ -3,706 +3,171 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ML Trust Score System</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-            line-height: 1.6;
-        }
-
-        .container {
-            max-width: 1000px;
-            margin: 0 auto;
-        }
-
-        header {
-            text-align: center;
-            color: white;
-            margin-bottom: 40px;
-            padding: 20px;
-        }
-
-        header h1 {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
-            font-weight: 700;
-        }
-
-        header p {
-            font-size: 1.1rem;
-            opacity: 0.95;
-        }
-
-        .card {
-            background: white;
-            border-radius: 16px;
-            padding: 35px;
-            margin-bottom: 24px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-        }
-
-        .card h2 {
-            color: #1a202c;
-            margin-bottom: 24px;
-            font-size: 1.5rem;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .step-badge {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.9rem;
-            font-weight: 600;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-bottom: 24px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 8px;
-            color: #4a5568;
-            font-weight: 500;
-            font-size: 0.95rem;
-        }
-
-        .file-input-wrapper {
-            position: relative;
-            overflow: hidden;
-            display: block;
-        }
-
-        .file-input-wrapper input[type="file"] {
-            position: absolute;
-            left: -9999px;
-        }
-
-        .file-input-label {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            border: 2px dashed #cbd5e0;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            background: #f7fafc;
-            min-height: 80px;
-            text-align: center;
-        }
-
-        .file-input-label:hover {
-            border-color: #667eea;
-            background: #edf2f7;
-        }
-
-        .file-input-label.has-file {
-            border-color: #48bb78;
-            background: #f0fff4;
-            border-style: solid;
-        }
-
-        .btn {
-            padding: 14px 28px;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 600;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            width: 100%;
-            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-        }
-
-        .btn-primary:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
-        }
-
-        .btn-primary:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .btn-secondary {
-            background: #edf2f7;
-            color: #2d3748;
-            border: 1px solid #e2e8f0;
-        }
-
-        .alert {
-            padding: 16px 20px;
-            border-radius: 10px;
-            margin-top: 20px;
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
-            animation: slideIn 0.3s ease;
-        }
-
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .alert-success {
-            background: #f0fff4;
-            border: 1px solid #9ae6b4;
-            color: #22543d;
-        }
-
-        .alert-error {
-            background: #fff5f5;
-            border: 1px solid #feb2b2;
-            color: #742a2a;
-        }
-
-        .alert-info {
-            background: #ebf8ff;
-            border: 1px solid #90cdf4;
-            color: #2c5282;
-        }
-
-        .model-details {
-            background: #f7fafc;
-            padding: 16px;
-            border-radius: 8px;
-            margin-top: 12px;
-            font-size: 0.9rem;
-        }
-
-        .spinner {
-            border: 3px solid #f3f3f3;
-            border-top: 3px solid #667eea;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 0.8s linear infinite;
-            margin: 0 auto;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        .loading-container {
-            text-align: center;
-            padding: 60px 20px;
-        }
-
-        .loading-container h3 {
-            color: #2d3748;
-            margin-top: 20px;
-            font-size: 1.2rem;
-            font-weight: 600;
-        }
-
-        .loading-container p {
-            color: #718096;
-            margin-top: 8px;
-        }
-
-        .progress-info {
-            margin-top: 20px;
-            padding: 16px;
-            background: #f7fafc;
-            border-radius: 8px;
-        }
-
-        .progress-bar {
-            width: 100%;
-            height: 10px;
-            background: #e2e8f0;
-            border-radius: 10px;
-            overflow: hidden;
-            margin-top: 12px;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
-            border-radius: 10px;
-            transition: width 0.6s ease;
-        }
-
-        .trust-score-main {
-            display: inline-flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            width: 180px;
-            height: 180px;
-            border-radius: 50%;
-            margin: 20px auto;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-        }
-
-        .trust-score-main.high {
-            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
-            color: white;
-        }
-
-        .trust-score-main.medium {
-            background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%);
-            color: white;
-        }
-
-        .trust-score-main.low {
-            background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
-            color: white;
-        }
-
-        .score-value {
-            font-size: 3.5rem;
-            font-weight: 700;
-            line-height: 1;
-        }
-
-        .score-label {
-            font-size: 0.9rem;
-            opacity: 0.9;
-            margin-top: 4px;
-        }
-
-        .trust-explanation {
-            font-size: 1.1rem;
-            color: #2d3748;
-            font-weight: 500;
-            margin-top: 16px;
-            padding: 16px;
-            background: #f7fafc;
-            border-radius: 10px;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin-bottom: 40px;
-        }
-
-        .stat-card {
-            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
-            padding: 24px;
-            border-radius: 12px;
-            text-align: center;
-            border: 1px solid #e2e8f0;
-        }
-
-        .stat-label {
-            color: #718096;
-            font-size: 0.9rem;
-            margin-bottom: 8px;
-            font-weight: 500;
-        }
-
-        .stat-value {
-            font-size: 2.5rem;
-            font-weight: 700;
-            color: #2d3748;
-        }
-
-        .breakdown-section h3 {
-            color: #2d3748;
-            font-size: 1.3rem;
-            margin-bottom: 24px;
-            font-weight: 600;
-        }
-
-        .metric-item {
-            margin-bottom: 20px;
-        }
-
-        .metric-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-        }
-
-        .hidden {
-            display: none;
-        }
-
-        @media (max-width: 768px) {
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-            header h1 {
-                font-size: 2rem;
-            }
-            .stats-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+    <title>ML Trust Score — Reliability Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="bg-grid"></div>
+    <div class="bg-glow glow-1"></div>
+    <div class="bg-glow glow-2"></div>
+
     <div class="container">
+
+        <!-- Header -->
         <header>
-            <h1>🎯 ML Trust Score System</h1>
-            <p>Evaluate the reliability of your machine learning predictions</p>
+            <div class="header-eyebrow">
+                <span class="dot-pulse"></span>
+                <span id="serverStatus">Connecting to API...</span>
+            </div>
+            <h1>ML Trust<span class="accent">Score</span></h1>
+            <p>Evaluate the reliability of your machine learning model predictions across five trustworthiness dimensions.</p>
+            <button class="btn btn-ghost" id="wakeBtn" onclick="wakeUpServer()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                Wake Server
+            </button>
         </header>
 
-        <!-- Upload Section -->
-        <div class="card" id="uploadSection">
-            <h2>
-                <span class="step-badge">1</span>
-                Upload Model & Training Data
-            </h2>
-            
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="modelFile">Model File</label>
-                    <div class="file-input-wrapper">
-                        <input type="file" id="modelFile" accept=".pkl,.pt,.h5" onchange="handleFileSelect('model')">
-                        <label for="modelFile" class="file-input-label" id="modelLabel">
-                            <div>📁 Choose model (.pkl, .pt, .h5)</div>
-                        </label>
+        <!-- Upload Card -->
+        <section class="card" id="uploadCard">
+            <div class="card-header">
+                <div class="step-label">STEP 01</div>
+                <h2>Upload Model &amp; Data</h2>
+                <p class="card-sub">Supported formats: <code>.pkl</code> <code>.pt</code> <code>.h5</code> · Training data as <code>.csv</code></p>
+            </div>
+
+            <div class="upload-grid">
+                <div class="drop-zone" id="modelDrop" onclick="document.getElementById('modelFile').click()" ondragover="handleDragOver(event,'modelDrop')" ondragleave="handleDragLeave('modelDrop')" ondrop="handleDrop(event,'model')">
+                    <input type="file" id="modelFile" accept=".pkl,.pt,.h5" onchange="handleFileSelect('model')" hidden>
+                    <div class="drop-icon">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                    </div>
+                    <div class="drop-label" id="modelLabel">
+                        <strong>Model File</strong>
+                        <span>Drop here or click to browse</span>
+                    </div>
+                    <div class="drop-check hidden" id="modelCheck">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="dataFile">Training Data</label>
-                    <div class="file-input-wrapper">
-                        <input type="file" id="dataFile" accept=".csv" onchange="handleFileSelect('data')">
-                        <label for="dataFile" class="file-input-label" id="dataLabel">
-                            <div>📊 Choose CSV file</div>
-                        </label>
+                <div class="drop-zone" id="dataDrop" onclick="document.getElementById('dataFile').click()" ondragover="handleDragOver(event,'dataDrop')" ondragleave="handleDragLeave('dataDrop')" ondrop="handleDrop(event,'data')">
+                    <input type="file" id="dataFile" accept=".csv" onchange="handleFileSelect('data')" hidden>
+                    <div class="drop-icon">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                    </div>
+                    <div class="drop-label" id="dataLabel">
+                        <strong>Training Data</strong>
+                        <span>Drop here or click to browse</span>
+                    </div>
+                    <div class="drop-check hidden" id="dataCheck">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     </div>
                 </div>
             </div>
 
-            <div style="display: flex; gap: 12px;">
-                <button class="btn btn-primary" onclick="uploadFiles()" id="uploadBtn" disabled style="flex: 1;">
-                    🚀 Upload & Analyze
-                </button>
-                <button class="btn btn-secondary" onclick="wakeUpServer()" id="wakeBtn" style="flex: 0 0 auto;">
-                    ⚡ Wake Server
-                </button>
-            </div>
-            
+            <button class="btn btn-primary" id="uploadBtn" onclick="uploadFiles()" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg>
+                Upload &amp; Analyze
+            </button>
+
             <div id="uploadStatus"></div>
-        </div>
+        </section>
 
-        <!-- Results Section -->
-        <div class="card hidden" id="resultsSection">
-            <h2>
-                <span class="step-badge">2</span>
-                Trust Score Analysis
-            </h2>
-            
-            <div id="loadingContainer" class="loading-container">
-                <div class="spinner"></div>
-                <h3>Analyzing Your Model</h3>
-                <p id="loadingText">Processing predictions and calculating trust scores...</p>
-                <div class="progress-info" id="progressInfo" style="display: none;">
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                        <span id="progressText">Processing...</span>
-                        <span id="progressPercent">0%</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
-                    </div>
-                </div>
+        <!-- Analysis / Results Section -->
+        <section class="card hidden" id="resultsSection">
+            <div class="card-header">
+                <div class="step-label">STEP 02</div>
+                <h2>Trust Analysis</h2>
+                <p class="card-sub">Real-time reliability scoring across five dimensions</p>
             </div>
 
-            <div id="resultsContainer" class="hidden">
-                <div style="text-align: center; margin-bottom: 40px;">
-                    <div class="trust-score-main" id="trustScoreCircle">
-                        <div>
-                            <div class="score-value" id="avgScore">--</div>
-                            <div class="score-label">Trust Score</div>
+            <!-- Loading -->
+            <div id="loadingContainer">
+                <div class="pipeline">
+                    <div class="pipeline-step" id="pStep1">
+                        <div class="ps-icon"><div class="spinner-ring"></div></div>
+                        <div class="ps-text">
+                            <strong>Loading Model</strong>
+                            <span>Retrieving from storage</span>
                         </div>
                     </div>
-                    <div class="trust-explanation" id="trustExplanation"></div>
+                    <div class="pipeline-connector"></div>
+                    <div class="pipeline-step inactive" id="pStep2">
+                        <div class="ps-icon"><span class="ps-num">02</span></div>
+                        <div class="ps-text">
+                            <strong>Running Predictions</strong>
+                            <span>Scoring all data samples</span>
+                        </div>
+                    </div>
+                    <div class="pipeline-connector"></div>
+                    <div class="pipeline-step inactive" id="pStep3">
+                        <div class="ps-icon"><span class="ps-num">03</span></div>
+                        <div class="ps-text">
+                            <strong>Trust Metrics</strong>
+                            <span>Computing 5 dimensions</span>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="stat-label">Total Predictions</div>
-                        <div class="stat-value" id="totalPredictions">--</div>
+                <div class="progress-wrap" id="progressInfo" style="display:none">
+                    <div class="progress-track">
+                        <div class="progress-fill-bar" id="progressFill"></div>
                     </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Minimum Score</div>
-                        <div class="stat-value" id="minScore">--</div>
+                    <div class="progress-meta">
+                        <span id="progressText">Initializing...</span>
+                        <span id="progressPercent" class="mono">0%</span>
                     </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Maximum Score</div>
-                        <div class="stat-value" id="maxScore">--</div>
+                </div>
+            </div>
+
+            <!-- Results -->
+            <div id="resultsContainer" class="hidden">
+                <!-- Hero score -->
+                <div class="score-hero">
+                    <div class="gauge-wrap">
+                        <svg class="gauge-svg" viewBox="0 0 200 120">
+                            <path class="gauge-track" d="M20,110 A90,90 0 0,1 180,110" fill="none" stroke-width="12" stroke-linecap="round"/>
+                            <path class="gauge-fill" id="gaugeFill" d="M20,110 A90,90 0 0,1 180,110" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="283"/>
+                        </svg>
+                        <div class="gauge-center">
+                            <span class="gauge-num mono" id="avgScore">--</span>
+                            <span class="gauge-label">TRUST SCORE</span>
+                        </div>
+                    </div>
+                    <div class="score-verdict" id="scoreVerdict">
+                        <div class="verdict-badge" id="verdictBadge">—</div>
+                        <p id="trustExplanation" class="verdict-text">Analysis in progress...</p>
                     </div>
                 </div>
 
+                <!-- Stats row -->
+                <div class="stats-row">
+                    <div class="stat-chip">
+                        <span class="stat-val mono" id="totalPredictions">—</span>
+                        <span class="stat-key">Predictions</span>
+                    </div>
+                    <div class="stat-chip">
+                        <span class="stat-val mono" id="minScore">—</span>
+                        <span class="stat-key">Min Score</span>
+                    </div>
+                    <div class="stat-chip">
+                        <span class="stat-val mono" id="maxScore">—</span>
+                        <span class="stat-key">Max Score</span>
+                    </div>
+                </div>
+
+                <!-- Metrics breakdown -->
                 <div class="breakdown-section">
-                    <h3>📊 Trust Metrics Breakdown</h3>
+                    <h3 class="section-title">Metric Breakdown</h3>
                     <div id="metricsBreakdown"></div>
                 </div>
             </div>
-        </div>
+        </section>
+
     </div>
 
-    <script>
-        const API_URL = 'https://trustworthiness-scoring-web-app-api.onrender.com';
-        let pollInterval = null;
-
-        async function wakeUpServer() {
-            const wakeBtn = document.getElementById('wakeBtn');
-            wakeBtn.disabled = true;
-            wakeBtn.textContent = '⏳ Waking...';
-            
-            showAlert('⏳ Waking up server... (30-60 seconds)', 'info');
-            
-            try {
-                const response = await fetch(`${API_URL}/health`, { cache: 'no-cache' });
-                if (response.ok) {
-                    showAlert('✅ Server is awake and ready!', 'success');
-                    wakeBtn.textContent = '✓ Ready';
-                    setTimeout(() => {
-                        wakeBtn.textContent = '⚡ Wake Server';
-                        wakeBtn.disabled = false;
-                    }, 3000);
-                }
-            } catch (error) {
-                showAlert('⚠️ Server wake-up failed. Try uploading anyway.', 'error');
-                wakeBtn.textContent = '⚡ Wake Server';
-                wakeBtn.disabled = false;
-            }
-        }
-
-        function handleFileSelect(type) {
-            const input = type === 'model' ? document.getElementById('modelFile') : document.getElementById('dataFile');
-            const label = type === 'model' ? document.getElementById('modelLabel') : document.getElementById('dataLabel');
-            
-            if (input.files.length > 0) {
-                label.classList.add('has-file');
-                label.textContent = `✓ ${input.files[0].name}`;
-            }
-            
-            const modelFile = document.getElementById('modelFile').files[0];
-            const dataFile = document.getElementById('dataFile').files[0];
-            document.getElementById('uploadBtn').disabled = !(modelFile && dataFile);
-        }
-
-        async function uploadFiles() {
-            const modelFile = document.getElementById('modelFile').files[0];
-            const dataFile = document.getElementById('dataFile').files[0];
-            const uploadBtn = document.getElementById('uploadBtn');
-
-            if (!modelFile || !dataFile) {
-                showAlert('Please select both files', 'error');
-                return;
-            }
-
-            uploadBtn.disabled = true;
-            showAlert('⏳ Uploading files...', 'info');
-
-            const formData = new FormData();
-            formData.append('model_file', modelFile);
-            formData.append('data_file', dataFile);
-
-            try {
-                const response = await fetch(`${API_URL}/upload`, {
-                    method: 'POST',
-                    body: formData
-                });
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.detail || 'Upload failed');
-                }
-
-                const result = await response.json();
-                
-                showAlert(
-                    `<strong>✅ Upload Successful!</strong>
-                    <div class="model-details">
-                        <p><strong>Model ID:</strong> ${result.model_id}</p>
-                        <p><strong>Format:</strong> ${result.supported_format}</p>
-                        <p><strong>Samples:</strong> ${result.data_samples}</p>
-                        <p><strong>Features:</strong> ${result.features.join(', ')}</p>
-                    </div>`,
-                    'success'
-                );
-
-                setTimeout(() => startPrediction(result.model_id), 1500);
-                
-            } catch (error) {
-                showAlert(`❌ Upload failed: ${error.message}`, 'error');
-                uploadBtn.disabled = false;
-            }
-        }
-
-        async function startPrediction(modelId) {
-            document.getElementById('resultsSection').classList.remove('hidden');
-            document.getElementById('loadingContainer').classList.remove('hidden');
-            document.getElementById('resultsContainer').classList.add('hidden');
-
-            try {
-                const response = await fetch(`${API_URL}/predict`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ model_id: modelId, batch_size: 100 })
-                });
-
-                if (!response.ok) {
-                    throw new Error('Prediction request failed');
-                }
-
-                const result = await response.json();
-                pollJobStatus(result.job_id);
-                
-            } catch (error) {
-                document.getElementById('loadingContainer').innerHTML = `
-                    <div class="alert alert-error">
-                        <span>⚠️</span>
-                        <div>Prediction failed: ${error.message}</div>
-                    </div>
-                `;
-            }
-        }
-
-        async function pollJobStatus(jobId) {
-            const progressInfo = document.getElementById('progressInfo');
-            progressInfo.style.display = 'block';
-            
-            if (pollInterval) clearInterval(pollInterval);
-            
-            pollInterval = setInterval(async () => {
-                try {
-                    const response = await fetch(`${API_URL}/job/${jobId}`);
-                    if (!response.ok) throw new Error('Failed to get job status');
-                    
-                    const job = await response.json();
-                    
-                    // Update progress
-                    const progress = job.progress || 0;
-                    document.getElementById('progressFill').style.width = `${progress}%`;
-                    document.getElementById('progressPercent').textContent = `${progress.toFixed(1)}%`;
-                    
-                    if (job.processed_predictions && job.total_predictions) {
-                        document.getElementById('progressText').textContent = 
-                            `Processing: ${job.processed_predictions}/${job.total_predictions} predictions`;
-                    }
-                    
-                    // Check if completed
-                    if (job.status === 'completed') {
-                        clearInterval(pollInterval);
-                        displayResults(job);
-                    } else if (job.status === 'failed') {
-                        clearInterval(pollInterval);
-                        document.getElementById('loadingContainer').innerHTML = `
-                            <div class="alert alert-error">
-                                <span>❌</span>
-                                <div>Job failed: ${job.error || 'Unknown error'}</div>
-                            </div>
-                        `;
-                    }
-                } catch (error) {
-                    console.error('Polling error:', error);
-                }
-            }, 2000); // Poll every 2 seconds
-        }
-
-        function displayResults(job) {
-            document.getElementById('loadingContainer').classList.add('hidden');
-            document.getElementById('resultsContainer').classList.remove('hidden');
-
-            const avgScore = job.avg_trust_score;
-            const scoreCircle = document.getElementById('trustScoreCircle');
-            document.getElementById('avgScore').textContent = avgScore.toFixed(1);
-            
-            if (avgScore >= 80) {
-                scoreCircle.className = 'trust-score-main high';
-            } else if (avgScore >= 50) {
-                scoreCircle.className = 'trust-score-main medium';
-            } else {
-                scoreCircle.className = 'trust-score-main low';
-            }
-
-            document.getElementById('trustExplanation').textContent = job.explanation;
-            document.getElementById('totalPredictions').textContent = job.total_predictions;
-            document.getElementById('minScore').textContent = job.min_trust_score.toFixed(1);
-            document.getElementById('maxScore').textContent = job.max_trust_score.toFixed(1);
-
-            const breakdownDiv = document.getElementById('metricsBreakdown');
-            breakdownDiv.innerHTML = '';
-            
-            for (const [metric, value] of Object.entries(job.trust_breakdown)) {
-                breakdownDiv.innerHTML += `
-                    <div class="metric-item">
-                        <div class="metric-header">
-                            <span style="color: #4a5568; font-weight: 500;">${formatMetricName(metric)}</span>
-                            <span style="color: #2d3748; font-weight: 600;">${value.toFixed(1)}</span>
-                        </div>
-                        <div class="progress-bar">
-                            <div class="progress-fill" style="width: ${value}%"></div>
-                        </div>
-                    </div>
-                `;
-            }
-        }
-
-        function showAlert(message, type) {
-            document.getElementById('uploadStatus').innerHTML = `
-                <div class="alert alert-${type}">
-                    <span>${type === 'success' ? '✓' : type === 'error' ? '⚠️' : 'ℹ️'}</span>
-                    <div>${message}</div>
-                </div>
-            `;
-        }
-
-        function formatMetricName(name) {
-            return name.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-        }
-
-        window.addEventListener('DOMContentLoaded', async () => {
-            try {
-                const response = await fetch(`${API_URL}/health`, { cache: 'no-cache' });
-                if (response.ok) {
-                    console.log('✅ Server online');
-                }
-            } catch (error) {
-                console.warn('⚠️ Server may be sleeping');
-            }
-        });
-    </script>
+    <script src="script.js"></script>
 </body>
 </html>

@@ -1,356 +1,340 @@
 const API_URL = 'https://trustworthiness-scoring-web-app-api.onrender.com';
 
-let currentModelId = null;
+let pollInterval = null;
 
-// Test API connection on page load
-async function testAPIConnection() {
+// ── Server health check ────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+    const statusEl = document.getElementById('serverStatus');
     try {
-        const response = await fetch(`${API_URL}/health`, { mode: 'cors' });
-        if (response.ok) {
-            console.log('✓ API connection successful');
-            return true;
+        const res = await fetch(`${API_URL}/health`, { cache: 'no-cache' });
+        if (res.ok) {
+            statusEl.textContent = 'API Online';
+        } else {
+            statusEl.textContent = 'API Unreachable';
         }
-    } catch (error) {
-        console.error('⚠ API connection failed:', error);
-        showGlobalWarning();
-        return false;
+    } catch {
+        statusEl.textContent = 'Server Sleeping — Wake it first';
+    }
+});
+
+async function wakeUpServer() {
+    const btn = document.getElementById('wakeBtn');
+    const statusEl = document.getElementById('serverStatus');
+    btn.disabled = true;
+    btn.textContent = '⏳ Waking...';
+    statusEl.textContent = 'Waking server (30–60s)…';
+
+    try {
+        const res = await fetch(`${API_URL}/health`, { cache: 'no-cache' });
+        if (res.ok) {
+            statusEl.textContent = 'API Online';
+            showAlert('Server is awake and ready!', 'success');
+        }
+    } catch {
+        statusEl.textContent = 'Wake failed — try again';
+        showAlert('Wake-up failed. Try uploading anyway — it may still respond.', 'error');
+    } finally {
+        btn.textContent = '⚡ Wake Server';
+        btn.disabled = false;
     }
 }
 
-function showGlobalWarning() {
-    const warning = document.createElement('div');
-    warning.className = 'global-warning';
-    warning.innerHTML = `
-        <strong>⚠ Connection Issue</strong><br>
-        Cannot connect to API server. Please check:
-        <ul>
-            <li>API URL: ${API_URL}</li>
-            <li>Server may be starting up (Render free tier takes ~1 min)</li>
-            <li>CORS settings may need adjustment</li>
-        </ul>
-    `;
-    document.querySelector('.container').insertBefore(warning, document.querySelector('.container').firstChild);
+// ── Drag & Drop ────────────────────────────────────────────────────
+function handleDragOver(e, zoneId) {
+    e.preventDefault();
+    document.getElementById(zoneId).classList.add('drag-over');
+}
+function handleDragLeave(zoneId) {
+    document.getElementById(zoneId).classList.remove('drag-over');
+}
+function handleDrop(e, type) {
+    e.preventDefault();
+    const zoneId = type === 'model' ? 'modelDrop' : 'dataDrop';
+    document.getElementById(zoneId).classList.remove('drag-over');
+
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+
+    const inputId = type === 'model' ? 'modelFile' : 'dataFile';
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById(inputId).files = dt.files;
+    applyFileSelected(type, file.name);
 }
 
-// Upload model and data files
+function handleFileSelect(type) {
+    const input = document.getElementById(type === 'model' ? 'modelFile' : 'dataFile');
+    if (input.files.length > 0) applyFileSelected(type, input.files[0].name);
+}
+
+function applyFileSelected(type, filename) {
+    const zoneId  = type === 'model' ? 'modelDrop'  : 'dataDrop';
+    const labelId = type === 'model' ? 'modelLabel' : 'dataLabel';
+    const checkId = type === 'model' ? 'modelCheck' : 'dataCheck';
+
+    const zone  = document.getElementById(zoneId);
+    const label = document.getElementById(labelId);
+    const check = document.getElementById(checkId);
+
+    zone.classList.add('has-file');
+    label.innerHTML = `<strong>${truncate(filename, 22)}</strong><span>Ready to upload</span>`;
+    check.classList.remove('hidden');
+
+    checkUploadReady();
+}
+
+function checkUploadReady() {
+    const model = document.getElementById('modelFile').files[0];
+    const data  = document.getElementById('dataFile').files[0];
+    document.getElementById('uploadBtn').disabled = !(model && data);
+}
+
+function truncate(str, n) {
+    return str.length > n ? str.slice(0, n - 1) + '…' : str;
+}
+
+// ── Upload ─────────────────────────────────────────────────────────
 async function uploadFiles() {
     const modelFile = document.getElementById('modelFile').files[0];
-    const dataFile = document.getElementById('dataFile').files[0];
-    const statusDiv = document.getElementById('uploadStatus');
+    const dataFile  = document.getElementById('dataFile').files[0];
+    if (!modelFile || !dataFile) return;
 
-    if (!modelFile || !dataFile) {
-        showStatus('Please select both model and data files', 'error');
-        return;
-    }
+    const uploadBtn = document.getElementById('uploadBtn');
+    uploadBtn.disabled = true;
+    uploadBtn.innerHTML = `<div class="spinner-ring" style="width:16px;height:16px;border-width:2px;border-color:rgba(0,0,0,0.2);border-top-color:#0a0d12"></div> Uploading…`;
+
+    showAlert('Uploading to server…', 'info');
 
     const formData = new FormData();
     formData.append('model_file', modelFile);
     formData.append('data_file', dataFile);
 
-    // Show detailed upload progress
-    statusDiv.innerHTML = `
-        <div class="progress-container">
-            <div class="progress-step active">
-                <div class="spinner-small"></div>
-                <span>Uploading files to server...</span>
-            </div>
-        </div>
-    `;
-    statusDiv.className = 'status-message info';
-
     try {
-        const response = await fetch(`${API_URL}/upload`, {
-            method: 'POST',
-            body: formData,
-            mode: 'cors'
-        });
+        const res = await fetch(`${API_URL}/upload`, { method: 'POST', body: formData });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Server returned ${response.status}: ${errorText}`);
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({ detail: res.statusText }));
+            throw new Error(err.detail || 'Upload failed');
         }
 
-        const result = await response.json();
+        const result = await res.json();
 
-        currentModelId = result.model_id;
-        
-        // Show success with details
-        statusDiv.innerHTML = `
-            <div class="progress-container">
-                <div class="progress-step completed">
-                    <span class="checkmark">✓</span>
-                    <span>Upload completed!</span>
-                </div>
-            </div>
-            <div class="model-info">
-                <p><strong>Model ID:</strong> ${result.model_id}</p>
-                <p><strong>Format:</strong> ${result.supported_format}</p>
-                <p><strong>Data Samples:</strong> ${result.data_samples}</p>
-                <p><strong>Features:</strong> ${result.features.join(', ')}</p>
-            </div>
-        `;
-        statusDiv.className = 'status-message success';
+        const featuresStr = Array.isArray(result.features)
+            ? result.features.join(', ')
+            : result.features || 'N/A';
 
-        // Show next step indicator
-        statusDiv.innerHTML += `
-            <div class="progress-container" style="margin-top: 15px;">
-                <div class="progress-step active">
-                    <div class="spinner-small"></div>
-                    <span>Starting prediction analysis...</span>
-                </div>
-            </div>
-        `;
+        showAlert(`
+            <div><strong>Upload successful</strong></div>
+            <div class="model-details">
+                <p><strong>Model ID</strong><br>${result.model_id}</p>
+                <p><strong>Format</strong><br>${result.supported_format}</p>
+                <p><strong>Samples</strong><br>${result.data_samples}</p>
+                <p><strong>Features</strong><br>${featuresStr}</p>
+            </div>`, 'success');
 
-        // Automatically run predictions
-        setTimeout(() => makePredictions(result.model_id), 1500);
-        
-    } catch (error) {
-        console.error('Upload error:', error);
-        statusDiv.innerHTML = `
-            <div class="error-details">
-                <p><strong>Upload Failed</strong></p>
-                <p>${error.message}</p>
-                <p style="margin-top: 10px; font-size: 0.9rem;">
-                    <strong>Troubleshooting:</strong><br>
-                    • Check if the API server is running<br>
-                    • Verify file formats (.pkl/.pt/.h5 for model, .csv for data)<br>
-                    • Check browser console for CORS errors
-                </p>
-            </div>
-        `;
-        statusDiv.className = 'status-message error';
+        uploadBtn.innerHTML = '✓ Uploaded — Analyzing…';
+
+        setTimeout(() => startPrediction(result.model_id), 1200);
+
+    } catch (err) {
+        showAlert(`Upload failed: ${err.message}`, 'error');
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg> Upload & Analyze`;
     }
 }
 
-// Make predictions on all data
-async function makePredictions(modelId) {
-    const resultsSection = document.getElementById('resultsSection');
-    const loadingSpinner = document.getElementById('loadingSpinner');
-    const resultsDiv = document.getElementById('results');
-    const statusDiv = document.getElementById('uploadStatus');
+// ── Prediction ─────────────────────────────────────────────────────
+async function startPrediction(modelId) {
+    const section = document.getElementById('resultsSection');
+    section.classList.remove('hidden');
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    resultsSection.classList.remove('hidden');
-    loadingSpinner.classList.remove('hidden');
-    resultsDiv.classList.add('hidden');
-
-    // Show detailed processing steps
-    loadingSpinner.innerHTML = `
-        <div class="processing-steps">
-            <div class="process-step active">
-                <div class="spinner"></div>
-                <h3>Step 1: Loading Model</h3>
-                <p>Retrieving your trained model from storage...</p>
-            </div>
-        </div>
-    `;
+    setPipelineStep(1);
 
     try {
-        // Simulate processing steps for better UX
-        setTimeout(() => {
-            loadingSpinner.innerHTML = `
-                <div class="processing-steps">
-                    <div class="process-step completed">
-                        <span class="checkmark-large">✓</span>
-                        <h3>Step 1: Model Loaded</h3>
-                    </div>
-                    <div class="process-step active">
-                        <div class="spinner"></div>
-                        <h3>Step 2: Processing Data</h3>
-                        <p>Running predictions on all data samples...</p>
-                        <p class="detail">This may take a moment for large datasets</p>
-                    </div>
-                </div>
-            `;
-        }, 1000);
-
-        setTimeout(() => {
-            loadingSpinner.innerHTML = `
-                <div class="processing-steps">
-                    <div class="process-step completed">
-                        <span class="checkmark-large">✓</span>
-                        <h3>Step 1: Model Loaded</h3>
-                    </div>
-                    <div class="process-step completed">
-                        <span class="checkmark-large">✓</span>
-                        <h3>Step 2: Predictions Complete</h3>
-                    </div>
-                    <div class="process-step active">
-                        <div class="spinner"></div>
-                        <h3>Step 3: Calculating Trust Scores</h3>
-                        <p>Computing 5 trust metrics for reliability analysis...</p>
-                        <ul style="text-align: left; margin-top: 10px; font-size: 0.9rem;">
-                            <li>✓ Confidence Consistency</li>
-                            <li>✓ Data Familiarity</li>
-                            <li>✓ Agreement Score</li>
-                            <li>✓ Explanation Stability</li>
-                            <li>✓ Historical Error Rate</li>
-                        </ul>
-                    </div>
-                </div>
-            `;
-        }, 2000);
-
-        const response = await fetch(`${API_URL}/predict`, {
+        const res = await fetch(`${API_URL}/predict`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                model_id: modelId
-            }),
-            mode: 'cors'
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model_id: modelId, batch_size: 100 })
         });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Server returned ${response.status}: ${errorText}`);
+        if (!res.ok) throw new Error('Prediction request failed');
+        const result = await res.json();
+
+        setPipelineStep(2);
+        if (result.job_id) {
+            pollJobStatus(result.job_id);
+        } else if (result.avg_trust_score !== undefined) {
+            // Synchronous response
+            setPipelineStep(3);
+            setTimeout(() => displayResults(result), 600);
         }
 
-        const result = await response.json();
-
-        // Show completion before displaying results
-        loadingSpinner.innerHTML = `
-            <div class="processing-steps">
-                <div class="process-step completed">
-                    <span class="checkmark-large">✓</span>
-                    <h3>Analysis Complete!</h3>
-                    <p>Preparing your trust score results...</p>
-                </div>
-            </div>
-        `;
-
-        // Wait a moment then display results
-        setTimeout(() => {
-            displayResults(result);
-            loadingSpinner.classList.add('hidden');
-        }, 1000);
-
-    } catch (error) {
-        console.error('Prediction error:', error);
-        loadingSpinner.innerHTML = `
-            <div class="error-details">
-                <p><strong>Prediction Failed</strong></p>
-                <p>${error.message}</p>
-                <p style="margin-top: 10px; font-size: 0.9rem;">
-                    <strong>Possible causes:</strong><br>
-                    • Model not found (check model_id)<br>
-                    • Data format mismatch<br>
-                    • Server processing error
-                </p>
-                <button onclick="loadModels()" class="btn-small" style="margin-top: 15px;">
-                    View Available Models
-                </button>
-            </div>
-        `;
+    } catch (err) {
+        document.getElementById('loadingContainer').innerHTML = `
+            <div class="alert alert-error">
+                <span class="alert-icon">⚠</span>
+                <div>Prediction failed: ${err.message}</div>
+            </div>`;
     }
 }
 
-// Display prediction results
-function displayResults(result) {
-    const resultsDiv = document.getElementById('results');
-    resultsDiv.classList.remove('hidden');
+async function pollJobStatus(jobId) {
+    const progressInfo = document.getElementById('progressInfo');
+    progressInfo.style.display = 'block';
+    if (pollInterval) clearInterval(pollInterval);
 
-    // Average score with color coding
-    const avgScore = result.avg_trust_score;
-    const scoreCircle = document.querySelector('.score-circle');
-    document.getElementById('avgScore').textContent = avgScore.toFixed(1);
-    
-    if (avgScore >= 80) {
-        scoreCircle.className = 'score-circle high';
-    } else if (avgScore >= 50) {
-        scoreCircle.className = 'score-circle medium';
-    } else {
-        scoreCircle.className = 'score-circle low';
-    }
+    pollInterval = setInterval(async () => {
+        try {
+            const res  = await fetch(`${API_URL}/job/${jobId}`);
+            if (!res.ok) throw new Error('Status fetch failed');
+            const job  = await res.json();
 
-    // Explanation
-    document.getElementById('trustExplanation').textContent = result.explanation;
+            const progress = job.progress || 0;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+            document.getElementById('progressPercent').textContent = `${Math.round(progress)}%`;
 
-    // Metrics
-    document.getElementById('totalPredictions').textContent = result.total_predictions;
-    document.getElementById('minScore').textContent = result.min_trust_score.toFixed(1);
-    document.getElementById('maxScore').textContent = result.max_trust_score.toFixed(1);
+            if (job.processed_predictions && job.total_predictions) {
+                document.getElementById('progressText').textContent =
+                    `Processing ${job.processed_predictions} / ${job.total_predictions}`;
+            }
 
-    // Breakdown
-    const breakdownDiv = document.getElementById('breakdownDetails');
-    breakdownDiv.innerHTML = '';
-    for (const [metric, value] of Object.entries(result.trust_breakdown)) {
-        const metricBar = document.createElement('div');
-        metricBar.className = 'metric-bar';
-        metricBar.innerHTML = `
-            <div class="metric-label">${formatMetricName(metric)}</div>
-            <div class="bar-container">
-                <div class="bar-fill" style="width: ${value}%"></div>
-                <span class="bar-value">${value.toFixed(1)}</span>
-            </div>
-        `;
-        breakdownDiv.appendChild(metricBar);
-    }
-
-    // Sample predictions
-    if (result.sample_predictions && result.sample_predictions.length > 0) {
-        const samplesDiv = document.getElementById('samplePredictions');
-        samplesDiv.innerHTML = '<ul>' + 
-            result.sample_predictions.map((pred, idx) => 
-                `<li>Prediction ${idx + 1}: ${JSON.stringify(pred)}</li>`
-            ).join('') + 
-            '</ul>';
-    }
+            if (job.status === 'completed') {
+                clearInterval(pollInterval);
+                setPipelineStep(3);
+                setTimeout(() => displayResults(job), 500);
+            } else if (job.status === 'failed') {
+                clearInterval(pollInterval);
+                document.getElementById('loadingContainer').innerHTML = `
+                    <div class="alert alert-error">
+                        <span class="alert-icon">✗</span>
+                        <div>Job failed: ${job.error || 'Unknown error'}</div>
+                    </div>`;
+            }
+        } catch (e) { console.warn('Poll error:', e); }
+    }, 2000);
 }
 
-// Load and display models list
-async function loadModels() {
-    const modelsDiv = document.getElementById('modelsList');
-    modelsDiv.classList.remove('hidden-initially');
-    modelsDiv.innerHTML = '<p>Checking server...</p>';
+// ── Pipeline Steps ─────────────────────────────────────────────────
+function setPipelineStep(step) {
+    for (let i = 1; i <= 3; i++) {
+        const el = document.getElementById(`pStep${i}`);
+        if (!el) continue;
+        el.classList.remove('inactive', 'done');
+        const icon = el.querySelector('.ps-icon');
 
-    try {
-        const response = await fetch(`${API_URL}/models`, { mode: 'cors' });
-        const result = await response.json();
-
-        if (response.ok && result.models.length > 0) {
-            modelsDiv.innerHTML = `
-                <div class="models-info">
-                    <p>Found ${result.models.length} model(s) on server</p>
-                </div>
-                <div class="models-table">
-                    ${result.models.map(model => `
-                        <div class="model-row">
-                            <div>
-                                <strong>${model.model_id}</strong>
-                                <p>${model.model_format} | ${model.data_samples} samples</p>
-                                <p class="timestamp">${new Date(model.upload_timestamp).toLocaleString()}</p>
-                            </div>
-                            <button onclick="makePredictions('${model.model_id}')" class="btn-small">
-                                Analyze
-                            </button>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
+        if (i < step) {
+            el.classList.add('done');
+            icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+        } else if (i === step) {
+            icon.innerHTML = `<div class="spinner-ring"></div>`;
         } else {
-            modelsDiv.innerHTML = '<p class="empty-state">✓ Server is clean. No previous models found.<br><br>Upload your first model above to begin!</p>';
+            el.classList.add('inactive');
+            icon.innerHTML = `<span class="ps-num">0${i}</span>`;
         }
-    } catch (error) {
-        modelsDiv.innerHTML = `<p class="empty-state">Could not check server. Upload a new model above to start fresh.</p>`;
     }
 }
 
-// Helper functions
-function showStatus(message, type) {
-    const statusDiv = document.getElementById('uploadStatus');
-    statusDiv.className = `status-message ${type}`;
-    statusDiv.textContent = message;
+// ── Display Results ────────────────────────────────────────────────
+function displayResults(job) {
+    document.getElementById('loadingContainer').classList.add('hidden');
+    const container = document.getElementById('resultsContainer');
+    container.classList.remove('hidden');
+
+    const avg = job.avg_trust_score ?? 0;
+
+    // Gauge
+    animateGauge(avg);
+
+    // Verdict
+    const verdictBadge = document.getElementById('verdictBadge');
+    const gaugeFill    = document.getElementById('gaugeFill');
+    if (avg >= 80) {
+        verdictBadge.textContent = 'HIGH TRUST';
+        verdictBadge.className   = 'verdict-badge';
+        gaugeFill.classList.remove('amber','red');
+    } else if (avg >= 50) {
+        verdictBadge.textContent = 'MEDIUM TRUST';
+        verdictBadge.className   = 'verdict-badge amber';
+        gaugeFill.classList.add('amber');
+    } else {
+        verdictBadge.textContent = 'LOW TRUST';
+        verdictBadge.className   = 'verdict-badge red';
+        gaugeFill.classList.add('red');
+    }
+
+    document.getElementById('trustExplanation').textContent = job.explanation || '';
+    document.getElementById('totalPredictions').textContent = job.total_predictions ?? '—';
+    document.getElementById('minScore').textContent = job.min_trust_score != null ? job.min_trust_score.toFixed(1) : '—';
+    document.getElementById('maxScore').textContent = job.max_trust_score != null ? job.max_trust_score.toFixed(1) : '—';
+
+    // Breakdown bars
+    const breakdownDiv = document.getElementById('metricsBreakdown');
+    breakdownDiv.innerHTML = '';
+
+    const breakdown = job.trust_breakdown || {};
+    Object.entries(breakdown).forEach(([metric, value]) => {
+        const colorClass = value >= 80 ? '' : value >= 50 ? 'amber' : 'red';
+        const item = document.createElement('div');
+        item.className = 'metric-item';
+        item.innerHTML = `
+            <div class="metric-header">
+                <span class="metric-name">${formatMetricName(metric)}</span>
+                <span class="metric-val mono">${value.toFixed(1)}</span>
+            </div>
+            <div class="metric-bar-track">
+                <div class="metric-bar-fill ${colorClass}" data-target="${value}"></div>
+            </div>`;
+        breakdownDiv.appendChild(item);
+    });
+
+    // Animate bars after DOM insertion
+    requestAnimationFrame(() => {
+        document.querySelectorAll('.metric-bar-fill').forEach(el => {
+            el.style.width = el.dataset.target + '%';
+        });
+    });
+}
+
+// ── Gauge Animation ────────────────────────────────────────────────
+function animateGauge(score) {
+    const fill   = document.getElementById('gaugeFill');
+    const numEl  = document.getElementById('avgScore');
+    const arcLen = 283; // half-circle arc length for r=90
+
+    // Clamp 0–100
+    const pct    = Math.max(0, Math.min(100, score)) / 100;
+    const offset = arcLen - pct * arcLen;
+
+    numEl.textContent = '0';
+
+    // Animate number counter
+    const duration = 1200;
+    const start    = performance.now();
+    function tick(now) {
+        const t = Math.min((now - start) / duration, 1);
+        const ease = 1 - Math.pow(1 - t, 3);
+        numEl.textContent = Math.round(score * ease).toFixed(1);
+        if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    // SVG arc
+    requestAnimationFrame(() => {
+        fill.style.strokeDashoffset = offset;
+    });
+}
+
+// ── Helpers ────────────────────────────────────────────────────────
+function showAlert(html, type) {
+    const icons = { success: '✓', error: '✗', info: 'ℹ' };
+    document.getElementById('uploadStatus').innerHTML = `
+        <div class="alert alert-${type}">
+            <span class="alert-icon">${icons[type] || 'ℹ'}</span>
+            <div>${html}</div>
+        </div>`;
 }
 
 function formatMetricName(name) {
-    return name.split('_').map(word => 
-        word.charAt(0).toUpperCase() + word.slice(1)
-    ).join(' ');
+    return name.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
-
-// Load models on page load
-window.addEventListener('DOMContentLoaded', () => {
-    testAPIConnection();
-    // Don't auto-load models - let user check manually
-});
